@@ -5,6 +5,7 @@ on:
     - cron: '17 9 * * *'
   push:
     paths:
+      - packages/manager.json
       - sources.json
       - aggregate.py
       - .github/workflows/refresh.yml
@@ -29,5 +30,6 @@ jobs:
           git add repo.json
           if ! git diff --cached --quiet; then
             git commit -m "Refresh upstream plugin manifests"
+            git pull --rebase origin main
             git push
           fi
