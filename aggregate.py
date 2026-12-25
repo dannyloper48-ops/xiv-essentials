@@ -35,6 +35,11 @@ for source in sources:
         for key in ("DownloadLinkInstall", "DownloadLinkUpdate", "DownloadLinkTesting"):
             if entry.get(key) and urlparse(entry[key]).scheme != "https":
                 raise ValueError(f"Insecure download: {name}")
+        # Some providers serialize API levels as decimal strings.
+        for key in ("DalamudApiLevel", "TestingDalamudApiLevel"):
+            level = entry.get(key)
+            if isinstance(level, str) and level.isascii() and level.isdecimal():
+                entry[key] = int(level)
         if name.casefold() in merged:
             print(f"Duplicate skipped: {name}")
             continue
