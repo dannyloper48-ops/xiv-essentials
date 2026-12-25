@@ -1,0 +1,24 @@
+name: Build manager
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'manager/**'
+      - '.github/workflows/manager-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build against Dalamud SDK
+        run: dotnet build manager/XIVEssentialsManager.csproj -c Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-build
+          path: manager/bin/Release/
+          if-no-files-found: error
