@@ -2,8 +2,8 @@
 
 ## Try the guided queue
 
-1. From [Build manager](https://github.com/dannyloper48-ops/xiv-essentials/actions/workflows/manager-build.yml) choose a successful tested run and extract **manager-build** to a separate directory. Keep the DLL and matching JSON together. Register XIVEssentialsManager.dll under Dalamud development plugin locations and enable it in /xlplugins. The manager itself is distributed as a development artifact.
-2. Enable [the collection](https://raw.githubusercontent.com/dannyloper48-ops/xiv-essentials/main/repo.json) as a custom repository in /xlsettings. Use /xivessentials and **Refresh collection**. Refresh clears selections on success.
+1. Enable [the collection](https://raw.githubusercontent.com/dannyloper48-ops/xiv-essentials/main/repo.json) as a custom repository in /xlsettings. If you previously loaded the development DLL, disable that copy first.
+2. In /xlplugins search for **XIV Essentials Manager** and confirm installation. Use /xivessentials and **Refresh collection**. Refresh clears selections on success.
 3. Check individual names or choose **Install All (guided)**. Review the selection, including any automation tools. Click **Open installer** for the next missing plugin. Check the exact name and source in Dalamud before confirming. Return to the manager after each install. Deselect any failed item to continue or clear the selection to stop.
 4. For friend appearances, select just PlayerSync. The queue includes Penumbra and Glamourer. Configure a Penumbra mod folder, then follow the [PlayerSync guide](https://docs.playersync.io/docs/setup) on both computers. Pair privately. Never post account keys in this repository.
 
