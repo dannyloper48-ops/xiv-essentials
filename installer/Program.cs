@@ -30,6 +30,12 @@ internal static class Program
                 url=target;
                 continue;
             }
+            if (((int)response.StatusCode >= 500 || (int)response.StatusCode==429) && i<4)
+            {
+                Console.WriteLine($"Retrying {url.Host} after {(int)response.StatusCode}");
+                await Task.Delay(1500*(i+1));
+                continue;
+            }
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsByteArrayAsync();
         }
@@ -98,7 +104,14 @@ internal static class Program
                 "Expected standard Dalamud folder at "+root+". Launch Dalamud first.");
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("catalog")!;
             var known=JsonNode.Parse(stream)!.AsArray().OfType<JsonObject>().ToDictionary(Id);
-            var list=JsonNode.Parse(await Get(new Uri(Feed)))!.AsArray().OfType<JsonObject>()
+            byte[] feed;
+            try { feed=await Get(new Uri(Feed)); }
+            catch (HttpRequestException)
+            {
+                var api = await Get(new Uri("https://api.github.com/repos/dannyloper48-ops/xiv-essentials/contents/repo.json?ref=main"));
+                feed=Convert.FromBase64String(Field(JsonNode.Parse(api)!,"content"));
+            }
+            var list=JsonNode.Parse(feed)!.AsArray().OfType<JsonObject>()
                 .OrderBy(n=>Id(n) switch { "Penumbra"=>0,"Glamourer"=>1,"MareSempiterne"=>2,_=>3 }).ToList();
             Require(list.Count>0 && list.Select(Id).Distinct(StringComparer.OrdinalIgnoreCase).Count()==list.Count,"Invalid feed");
             Console.WriteLine("XIV Essentials  |  API 15\n"+root+"\n");
