@@ -10,17 +10,24 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - run: dotnet publish installer/XIVSetup.csproj -c Release -o dist
-      - run: ./dist/XIVSetup.exe --test
+      - name: Verify the published Windows application
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath (Resolve-Path dist/XIVSetup.exe) -ArgumentList '--test' -Wait -PassThru -NoNewWindow -RedirectStandardOutput test.log -RedirectStandardError errors.log
+          Get-Content test.log,errors.log
+          if ($process.ExitCode -ne 0 -or !(Select-String -Path test.log -SimpleMatch 'PASS: install, skip, conflict rollback, tamper rejection' -Quiet)) {
+            throw "Installer verification failed"
+          }
       - name: Publish tested installer
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Get-FileHash dist/XIVSetup.exe
-          gh release create "setup-$env:GITHUB_RUN_NUMBER" dist/XIVSetup.exe --target $env:GITHUB_SHA --title "XIV Essentials Windows Setup $env:GITHUB_RUN_NUMBER" --notes "Unsigned Windows x64 preview for API 15. Close FFXIV, review the list and press Y once. Existing folders are skipped. See installer/README.md." --prerelease
+          $hash = (Get-FileHash dist/XIVSetup.exe).Hash
+          gh release create "setup-$env:GITHUB_RUN_NUMBER" dist/XIVSetup.exe --target $env:GITHUB_SHA --title "XIV Essentials Windows Setup $env:GITHUB_RUN_NUMBER" --notes "Unsigned Windows x64 preview for API 15. Close FFXIV, review the list and click Install All once. Existing folders are skipped. See installer/README.md. SHA-256 $hash. Tested in isolation only." --prerelease
