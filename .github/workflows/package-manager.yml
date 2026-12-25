@@ -1,0 +1,44 @@
+name: Package tested API 15 manager
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/package-manager.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and package the tested DLL
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17863651809/zip > build.zip
+          echo '7350f586e681ea528b5e22918cb0b53c18faeee40b99836255800ff7ea5fb196  build.zip' | sha256sum -c -
+          unzip -l build.zip
+          mkdir -p packages
+          python3 - <<'PY'
+          import zipfile, json
+          name = 'XIVEssentialsManager'
+          with zipfile.ZipFile('build.zip') as z:
+              files = {}
+              for ext in ['.dll','.json']:
+                  path = min((x for x in z.namelist() if x.split('/')[-1] == name+ext), key=len)
+                  files[name+ext] = z.read(path)
+              meta = json.loads(files[name+'.json'].decode('utf-8-sig'))
+              assert meta['InternalName'] == name and meta['AssemblyVersion'] == '0.1.0.0'
+              assert meta['DalamudApiLevel'] == 15 and files[name+'.dll'].startswith(b'MZ')
+              with zipfile.ZipFile('packages/manager-0.1.0.0.zip','x',zipfile.ZIP_DEFLATED) as out:
+                  for file,data in files.items():
+                      out.writestr(file,data)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add packages/manager-0.1.0.0.zip
+          git commit -m 'Package tested manager 0.1.0.0 for Dalamud'
+          git push
+          echo "Package commit $(git rev-parse HEAD)"
+          curl -fsSL --retry 4 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)/packages/manager-0.1.0.0.zip" -o check.zip
+          cmp check.zip packages/manager-0.1.0.0.zip
