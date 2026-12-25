@@ -1,5 +1,26 @@
 [
   {
+    "Author": "XIV Essentials",
+    "Name": "XIV Essentials Manager",
+    "InternalName": "XIVEssentialsManager",
+    "AssemblyVersion": "0.1.0.0",
+    "DalamudApiLevel": 15,
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/dannyloper48-ops/xiv-essentials",
+    "Punchline": "Build a guided installation queue with /xivessentials.",
+    "Description": "Select compatible plugins or choose Install All. Review each installation in Dalamud. Includes dependency checks for PlayerSync. API 15 preview.",
+    "Tags": [
+      "manager",
+      "collection",
+      "PlayerSync"
+    ],
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/dannyloper48-ops/xiv-essentials/b248cf254fbf505b184b6debc10d0d0f3abfac1a/packages/manager-0.1.0.0.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/dannyloper48-ops/xiv-essentials/b248cf254fbf505b184b6debc10d0d0f3abfac1a/packages/manager-0.1.0.0.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/dannyloper48-ops/xiv-essentials/b248cf254fbf505b184b6debc10d0d0f3abfac1a/packages/manager-0.1.0.0.zip"
+  },
+  {
     "Author": "Ottermandias, Nylfae, Adam, Wintermute",
     "Name": "Penumbra",
     "Punchline": "Runtime mod loader and manager.",
