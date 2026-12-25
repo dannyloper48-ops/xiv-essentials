@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'manager/**'
+      - 'checks/**'
+      - 'repo.json'
       - '.github/workflows/manager-build.yml'
 permissions:
   contents: read
@@ -15,6 +17,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - run: dotnet run --project checks/Checks.csproj -c Release
       - name: Obtain API 15 references from goatcorp
         shell: pwsh
         run: |
