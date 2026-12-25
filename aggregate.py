@@ -5,7 +5,10 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 sources = json.loads((ROOT / "sources.json").read_text())
-merged = {}
+manager = json.loads((ROOT / "packages/manager.json").read_text(encoding="utf-8"))
+if manager["InternalName"] != "XIVEssentialsManager" or not manager["DownloadLinkInstall"].startswith("https://raw.githubusercontent.com/dannyloper48-ops/xiv-essentials/"):
+    raise ValueError("Invalid manager release")
+merged = {manager["InternalName"].casefold(): manager}
 for source in sources:
     url = source["url"]
     if urlparse(url).scheme != "https":
@@ -36,7 +39,7 @@ for source in sources:
             print(f"Duplicate skipped: {name}")
             continue
         merged[name.casefold()] = entry
-if not merged:
+if len(merged) == 1:
     raise ValueError("Empty output")
 out = ROOT / "repo.json"
 tmp = out.with_suffix(".tmp")
