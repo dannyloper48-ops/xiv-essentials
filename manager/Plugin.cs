@@ -33,7 +33,6 @@ public sealed class Plugin : IDalamudPlugin
     }
 }
 
-internal sealed record Entry(string InternalName, string Name, int DalamudApiLevel);
 internal sealed class ManagerWindow : Window, IDisposable
 {
     private const string Url = "https://raw.githubusercontent.com/dannyloper48-ops/xiv-essentials/main/repo.json";
@@ -43,26 +42,28 @@ internal sealed class ManagerWindow : Window, IDisposable
     private Entry[] entries = [];
     private readonly HashSet<string> selected = new(StringComparer.OrdinalIgnoreCase);
     private string status = "Refresh to load the collection.";
-    public ManagerWindow() : base("XIV Essentials Manager") {}
+    public ManagerWindow() : base("XIV Essentials Manager") { Size = new System.Numerics.Vector2(575, 540); SizeCondition = ImGuiCond.FirstUseEver; }
     private async Task<Entry[]> Load()
     {
-        using var response = await http.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead, cancel.Token);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        using var response = await http.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         response.EnsureSuccessStatusCode();
-        using var stream = await response.Content.ReadAsStreamAsync(cancel.Token);
+        using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
         using var buffer = new MemoryStream();
         var bytes = new byte[8192];
         int n;
-        while ((n = await stream.ReadAsync(bytes.AsMemory(), cancel.Token)) > 0)
+        while ((n = await stream.ReadAsync(bytes.AsMemory(), timeout.Token)) > 0)
         {
             if (buffer.Length + n > 2_000_000) throw new InvalidDataException("Manifest too large");
             buffer.Write(bytes, 0, n);
         }
-        return (JsonSerializer.Deserialize<Entry[]>(buffer.ToArray()) ?? [])
-            .Where(e => !string.IsNullOrWhiteSpace(e.InternalName) && !string.IsNullOrWhiteSpace(e.Name) && e.InternalName != "XIVEssentialsManager")
+        var items = (JsonSerializer.Deserialize<Entry[]>(buffer.ToArray()) ?? [])
+            .Where(e => e != null && e.Name is { Length: <= 100 } && !e.Name.Any(char.IsControl) && !e.Name.Contains('#') && !string.IsNullOrWhiteSpace(e.InternalName) && !string.IsNullOrWhiteSpace(e.Name) && !e.InternalName.Equals("XIVEssentialsManager", StringComparison.OrdinalIgnoreCase))
             .DistinctBy(e => e.InternalName, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (items.Length is 0 or > 500) throw new InvalidDataException("Invalid collection size");
+        return items.OrderBy(x => x.Name).ToArray();
     }
-    private static int Order(Entry e) => e.InternalName.ToLowerInvariant() switch
-    { "penumbra" => 0, "glamourer" => 1, "customizeplus" => 2, "playersync" => 100, _ => 10 };
     public override void Draw()
     {
         if (fetch is { IsCompleted: true })
@@ -74,24 +75,30 @@ internal sealed class ManagerWindow : Window, IDisposable
         if (fetch == null && ImGui.Button("Refresh collection")) { fetch = Load(); status = "Loading..."; }
         ImGui.TextUnformatted(status);
         ImGui.TextWrapped("Guided installation: confirm each plugin in Dalamud. Existing settings are untouched. Third-party plugins may violate game terms.");
-        var installed = Plugin.Pi.InstalledPlugins.Select(p => p.InternalName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (ImGui.Button("Select all compatible"))
-            foreach (var e in entries.Where(e => e.DalamudApiLevel == 15)) selected.Add(e.InternalName);
+        var snapshot = Plugin.Pi.InstalledPlugins.ToArray();
+        var active = snapshot.Where(p => p.IsLoaded).Select(p => p.InternalName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var installed = snapshot.Select(p => p.InternalName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (ImGui.Button("Install All (guided)"))
+            foreach (var e in entries.Where(e => e.Compatible)) selected.Add(e.InternalName);
         ImGui.SameLine();
         if (ImGui.Button("Clear selection")) selected.Clear();
-        foreach (var e in entries.OrderBy(Order).ThenBy(e => e.Name))
+        foreach (var e in entries)
         {
             var chosen = selected.Contains(e.InternalName);
-            if (e.DalamudApiLevel == 15 && ImGui.Checkbox(e.Name + "##" + e.InternalName, ref chosen))
+            if (e.Compatible && ImGui.Checkbox(e.Name + "##" + e.InternalName, ref chosen))
             { if (chosen) selected.Add(e.InternalName); else selected.Remove(e.InternalName); }
-            else if (e.DalamudApiLevel != 15) ImGui.TextUnformatted(e.Name + " (incompatible API)");
+            else if (!e.Compatible) ImGui.TextUnformatted(e.Name + " (unavailable for D15.0.5.0)");
             if (installed.Contains(e.InternalName)) { ImGui.SameLine(); ImGui.TextUnformatted("Installed"); }
         }
-        var queue = entries.Where(e => selected.Contains(e.InternalName) && e.DalamudApiLevel == 15).OrderBy(Order).ThenBy(e => e.Name).ToArray();
+        var plan = Plan.Build(entries, selected, installed, active);
+        var queue = plan.Steps.ToArray();
+        foreach (var issue in plan.Issues) ImGui.TextUnformatted(issue);
+        foreach (var dep in queue.Where(e => !selected.Contains(e.InternalName)))
+            ImGui.TextUnformatted("Required: " + dep.Name);
         var done = queue.Count(e => installed.Contains(e.InternalName));
         ImGui.ProgressBar(queue.Length == 0 ? 0f : (float)done / queue.Length);
-        ImGui.TextUnformatted($"{done}/{queue.Length} selected plugins installed");
-        var next = queue.FirstOrDefault(e => !installed.Contains(e.InternalName));
+        ImGui.TextUnformatted($"{done}/{queue.Length} installed including dependencies");
+        var next = queue.FirstOrDefault(e => !installed.Contains(e.InternalName) && e.Requires.All(active.Contains));
         if (next != null && ImGui.Button("Open installer for " + next.Name))
         {
             if (!Plugin.Pi.OpenPluginInstallerTo(searchText: next.Name)) status = "Could not open installer. Use /xlplugins.";
