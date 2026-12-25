@@ -1,0 +1,5 @@
+# XIV Essentials Manager (development preview)
+Target: Dalamud D15.0.5.0 / API 15. Uses the public InstalledPlugins and OpenPluginInstallerTo interfaces; no internal reflection or direct plugin file writes.
+Build on Windows with .NET SDK and the matching installed Dalamud development libraries: dotnet build manager/XIVEssentialsManager.csproj -c Release.
+Add the resulting DLL as a development plugin in Dalamud settings only after a successful build. Add the collection repository URL first. Open /xivessentials, refresh, select plugins, and open the native installer for each missing item. Confirm installation there. Progress is based on installed plugin names. Known dependency ordering is a heuristic, not a full dependency resolver. PlayerSync requires separate pairing and configuration.
+Not yet compiled or tested in-game. Do not publish a release until verified. Test refresh failure, incompatible API, already installed and disabled plugins, selection, cancellation, installer opening and unload.
